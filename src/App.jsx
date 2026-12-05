@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
 function App() {
+
+  // Load saved chat from browser local storage, or start with an empty chat if none exists
   const [messages, setMessages] = useState(() => {
   try {
     const savedMessages = JSON.parse(
@@ -13,6 +15,7 @@ function App() {
   }
 });
 
+// Keep the chat saved in browser local storage so it persists across page reloads and remove it if the chat is cleared
 useEffect(() => {
   if (messages.length === 0) {
     localStorage.removeItem("medi-help-messages");
@@ -22,15 +25,20 @@ useEffect(() => {
   localStorage.setItem("medi-help-messages", JSON.stringify(messages));
 }, [messages]);
 
+// Clear the chat and reset the input and error states
 function clearChat() {
   setMessages([]);
   setInput("");
   setError("");
 }
+// Current text input, loading state, and error state
   const [input, setInput] = useState("");
+  // Tracks whether a request to the backend is in progress to prevent multiple simultaneous requests
   const [isLoading, setIsLoading] = useState(false);
+  // Holds any error messages
   const [error, setError] = useState("");
 
+// Send user to backend  and add reply to the chat
   async function handleSubmit(event) {
   event.preventDefault();
 

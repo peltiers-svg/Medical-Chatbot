@@ -1,16 +1,31 @@
-# React + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+# Medi-Help
+An educational symptom information chatbot built with React and FastAPI. It can ask follow-up questions and provide general information with source links.
+**Medi-Help does not diagnose or provide medical advice.** AI responses may be inaccurate. Seek medical help promptly for severe or rapidly worsening symptoms. Don’t enter identifying details; messages and recent chat history are sent to OpenRouter.
+## Requirements
+- Node.js and npm- Python 3.11 or newer- An OpenRouter API key (free model use may be rate-limited)
+Install Python from the [official downloads page](https://www.python.org/downloads/). Choose the Windows or macOS installer; on Linux, use your distribution’s package manager. Check installation with `py --version` on Windows or `python3 --version` on macOS/Linux.
+## Setup
+Clone the repository and install frontend packages:
+```bashgit clone https://github.com/peltiers-svg/Medical-Chatbot.gitcd Medical-Chatbotnpm install```
+### Start the backend
+In a terminal, go to `backend` and create a virtual environment:
+```bashcd backendpy -m venv .venv```
+On Windows PowerShell, activate it with:
+```powershell.\.venv\Scripts\Activate.ps1```
+On macOS/Linux, create and activate it with:
+```bashpython3 -m venv .venvsource .venv/bin/activate```
+Install dependencies:
+```bashpip install -r requirements.txt```
+Create `backend/.env` and add your key:
+```textOPENROUTER_API_KEY=your_key_here```
+Keep the key private; don’t commit the `.env` file. Start the backend from the `backend` folder:
+```bashuvicorn main:app --reload```
+### Start the frontend
+In a second terminal, from the repository folder, run:
+```bashnpm run dev```
+Open the Vite address shown in the terminal, usually `http://localhost:5173`. Keep both terminals running.
+## Use
+Enter symptoms and select **Send**. Answer follow-up questions if asked. Use **Clear chat** to erase the conversation from the page and this browser.
+- Backend health check: `http://127.0.0.1:8000/api/health`- API documentation: `http://127.0.0.1:8000/docs`
+## Main files
+- `src/App.jsx` — chat interface, message handling, and browser storage.- `backend/main.py` — API, input checks, emergency phrase check, and OpenRouter requests.- `backend/requirements.txt` — backend dependencies.
