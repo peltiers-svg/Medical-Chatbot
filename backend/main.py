@@ -1,16 +1,35 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-import os
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
+from typing import Literal
 import httpx
+import os
 
 load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
 app = FastAPI()
 
+TRUSTED_SOURCE_DOMAINS = [
+    "who.int",
+    "medlineplus.gov",
+    "cdc.gov",
+    "nhs.uk",
+    "canada.ca",
+    "healthdirect.gov.au",
+    "ecdc.europa.eu",
+    "mayoclinic.org",
+    "cleavelandclinic.org",
+    "hopkinsmedicine.org"
+]
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
 class ChatRequest(BaseModel):
     message: str
+    history: list[ChatTurn] = Field(default_factory=list)
 
 def validate_user_input(message: str) -> str:
     cleaned_message = message.strip()
@@ -20,11 +39,55 @@ def validate_user_input(message: str) -> str:
 
     return cleaned_message
 
-def check_for_urgent_symptoms(message: str):
-    pass
+def check_for_urgent_symptoms(message: str) -> str | None:
+    normalized_message = message.casefold()
 
-def get_medical_data(message: str):
-    pass
+    urgent_phrases = (
+        "trouble breathing",
+        "difficulty breathing",
+        "can't breathe",
+        "cannot breathe",
+        "severe shortness of breath",
+        "severe chest pain",
+        "chest pressure",
+        "face drooping",
+        "one-sided weakness",
+        "weakness on one side",
+        "slurred speech",
+        "sudden trouble speaking",
+        "passed out",
+        "unconscious",
+        "severe allergic reaction",
+        "throat swelling",
+        "heavy bleeding",
+        "bleeding won't stop",
+        "seizure",
+        "overdose",
+        "poisoning",
+    )
+
+    if any(phrase in normalized_message for phrase in urgent_phrases):
+        return (
+            "Some symptoms you mentioned can be emergencies. If they are happening "
+            "now or are severe, call 911 (or your local emergency number) or seek "
+            "emergency care now. Do not wait for this chat. "
+            "[MedlinePlus: Signs of an emergency]"
+            "(https://medlineplus.gov/ency/patientinstructions/000593.htm)"
+        )
+
+    return None
+
+def get_medical_data() -> dict:
+    return {
+        "type": "openrouter:web_search",
+        "parameters": {
+            "engine": "parallel",
+            "mode": "turbo",
+            "max_results": 5,
+            "max_total_results": 5,
+            "allowed_domains": TRUSTED_SOURCE_DOMAINS
+        }
+    }
 
 async def call_openrouter(prompt: str) -> str:
     if not OPENROUTER_API_KEY:
@@ -38,7 +101,10 @@ async def call_openrouter(prompt: str) -> str:
         "messages": [
             {"role": "user", "content": prompt}
         ],
-        "max_tokens": 400
+        "tools": [
+            get_medical_data()
+        ],
+        "max_tokens": 800
     }
 
     try:
@@ -57,6 +123,7 @@ async def call_openrouter(prompt: str) -> str:
         return data["choices"][0]["message"]["content"]
 
     except httpx.HTTPStatusError as error:
+        
         raise HTTPException(
             status_code=502,
             detail="OpenRouter returned an error. Check the key, model access, or account limits."
@@ -68,37 +135,52 @@ async def call_openrouter(prompt: str) -> str:
         ) from error
     
 
-async def generate_response(message: str, medical_data) -> str:
-    if medical_data:
-        source_context = str(medical_data)
-    else:
-        source_context = "No verified medical sources have been retrieved yet."
+async def generate_response(
+    message: str,
+    history: list[ChatTurn]    
+) -> str:
 
+    history_text = "\n".join(
+        f"{turn.role}: {turn.content}" for turn in history[-8:]
+    ) or "No previous conversation."
     prompt = f"""
 You are Medi-Help, an AI symptom information assistant.
 You do not diagnose or replace a medical professional.
 
-Use only the medical source information provided below for medical facts.
-Never invent source names or links.
+For medical questions, search the approved sources before answering.
+Use only information supported by the search results.
+Never invent source names, facts, or links.
 
-If no verified source information is provided, tell the user that source lookup
-is not ready yet. Do not suggest possible causes or self-care without sources.
-If the user describes severe or rapidly worsening symptoms, advise them to
-contact medical care promptly.
+Present possible causes as possibilities, not diagnoses.
+For severe or rapidly worsening symptoms, advise the user to contact
+medical care promptly.
+Give only general, low-risk self-care information. Do not give medication
+dosages.
 
-When verified sources are available, organize the response as:
+Follow-up question behavior:
+- If the user's symptoms are unclear and several causes are possible, briefly explain that symptoms can have many causes.
+- Ask: "Would you like me to try to narrow it down by asking a few questions, or would you prefer a list of possibilities now?"
+- If the user asks for the list or chooses not to continue, provide possible explanations without pressing them to answer more questions.
+- If the user wants to narrow it down, ask one concise, relevant question at a time and use the previous chat for context.
+- Do not ask follow-up questions when the urgent-symptom check has triggered. Give the urgent-care message promptly.
+- When you have enough information, use the response sections below and include links to sources you actually used.
+
+Organize the response as:
 1. Possible explanations
 2. When to contact a medical professional
 3. Basic self-care
 4. Sources
 
-User's message:
+Include clickable Markdown links to sources you actually used.
+If you cannot find relevant trusted sources, say so and do not give
+unsupported medical guidance.
+
+Previous chat:
+{history_text}
+
+Current user's message:
 {message}
-
-Medical source information:
-{source_context}
 """
-
     return await call_openrouter(prompt)
 
 @app.get("/api/health")
@@ -109,7 +191,10 @@ async def health_check():
 async def chat(request: ChatRequest):
     message = validate_user_input(request.message)
 
-    medical_data = await get_medical_data(message)
-    response = await generate_response(message, medical_data)
+    urgent_reply = check_for_urgent_symptoms(message)
+    if urgent_reply:
+        return {"reply": urgent_reply}
 
-    return {"reply": response}
+    reply = await generate_response(message, request.history)
+
+    return {"reply": reply}
