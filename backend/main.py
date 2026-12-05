@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from typing import Literal
+from fastapi.middleware.cors import CORSMiddleware
 import httpx
 import os
 
@@ -9,6 +10,12 @@ load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"]
+)
 
 TRUSTED_SOURCE_DOMAINS = [
     "who.int",
@@ -120,13 +127,28 @@ async def call_openrouter(prompt: str) -> str:
             response.raise_for_status()
             data = response.json()
 
-        return data["choices"][0]["message"]["content"]
+            choice = (data.get("choices") or [{}])[0]
+            assistant_message = choice.get("message") or {}
+            content = assistant_message.get("content")
+
+            if not isinstance(content, str) or not content.strip():
+                raise HTTPException(
+                status_code=502,
+                detail="OpenRouter returned an empty response. Please try again.",
+                )
+
+            return content
 
     except httpx.HTTPStatusError as error:
-        
+        if error.response.status_code == 429:
+            raise HTTPException(
+            status_code=503,
+            detail="The AI service is temporarily rate-limited. Please try again later.",
+            ) from error
+
         raise HTTPException(
             status_code=502,
-            detail="OpenRouter returned an error. Check the key, model access, or account limits."
+            detail="OpenRouter returned an error. Please try again later.",
         ) from error
     except (httpx.RequestError, ValueError, KeyError, IndexError, TypeError) as error:
         raise HTTPException(
@@ -158,12 +180,14 @@ Give only general, low-risk self-care information. Do not give medication
 dosages.
 
 Follow-up question behavior:
-- If the user's symptoms are unclear and several causes are possible, briefly explain that symptoms can have many causes.
-- Ask: "Would you like me to try to narrow it down by asking a few questions, or would you prefer a list of possibilities now?"
-- If the user asks for the list or chooses not to continue, provide possible explanations without pressing them to answer more questions.
-- If the user wants to narrow it down, ask one concise, relevant question at a time and use the previous chat for context.
-- Do not ask follow-up questions when the urgent-symptom check has triggered. Give the urgent-care message promptly.
-- When you have enough information, use the response sections below and include links to sources you actually used.
+If the user gives a symptom but important details are missing, ask up to 3 short clarifying questions before giving possible explanations or self-care advice. For example, ask how long it has been happening, how severe it is, and whether other symptoms are present. Do not give the full answer until the user replies. Before asking questions, check both the user's current message and the conversation history. Do not ask for information the user already provided. If they have already given the duration, temperature, other symptoms, and severity, proceed with the answer.
+
+If the message suggests an emergency, give emergency guidance immediately instead of asking questions first.
+
+For sources, include clickable Markdown links using exactly this format:
+[Source name](https://full-url)
+
+Use only URLs returned by the web search. Do not list source names without links. Do not use Markdown tables.
 
 Organize the response as:
 1. Possible explanations
