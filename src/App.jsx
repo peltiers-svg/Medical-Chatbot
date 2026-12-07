@@ -56,7 +56,7 @@ function clearChat() {
   setIsLoading(true);
 
   try {
-    const response = await fetch("https://medical-chatbot-zwvf.onrender.com/api/chat", {
+    const response = await fetch("/api/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -67,11 +67,19 @@ function clearChat() {
       }),
     });
 
-    const data = await response.json();
+    const contentType = response.headers.get("content-type") || "";
+    const responseBody = contentType.includes("application/json")
+      ? await response.json()
+      : await response.text();
 
     if (!response.ok) {
-      throw new Error(data.detail || "Medi-Help could not respond.");
+      const detail = typeof responseBody === "object" && responseBody !== null
+        ? responseBody.detail
+        : responseBody;
+      throw new Error(detail || `Medi-Help could not respond (HTTP ${response.status}).`);
     }
+
+    const data = responseBody;
 
     if (typeof data.reply !== "string" || !data.reply.trim()) {
       throw new Error("Medi-Help returned an empty response. Please try again.");

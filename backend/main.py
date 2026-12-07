@@ -2,20 +2,15 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from typing import Literal
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import httpx
 import os
+from pathlib import Path
 
 load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
 app = FastAPI()
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
 
 TRUSTED_SOURCE_DOMAINS = [
     "who.int",
@@ -222,3 +217,10 @@ async def chat(request: ChatRequest):
     reply = await generate_response(message, request.history)
 
     return {"reply": reply}
+
+
+# In the Render single-service deployment, the Vite build is copied here.
+# Local Vite development uses the /api proxy in vite.config.js instead.
+frontend_dist = Path(__file__).resolve().parent / "static"
+if frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
