@@ -1,3 +1,9 @@
+Author: Steven Peltier  
+Date: 12/06/28  
+AI tool: ChatGPT
+
+ChatGPT helped me update the React chat request and error handling, connect the frontend to the FastAPI backend, and configure the Docker and Render files to deploy them as one service.
+
 # Medi-Help
 
 An educational symptom information chatbot built with React and FastAPI. The React site and API are served by one Render web service, so chat requests use the same origin and do not rely on browser CORS settings.
