@@ -60,3 +60,8 @@ npm run dev
 ```
 
 Open the Vite URL shown in the terminal (usually `http://localhost:5173`). Vite proxies `/api` requests to FastAPI on port 8000.
+
+Demo: https://www.youtube.com/watch?v=7Y5iPLCcybU
+Walkthrough: https://www.youtube.com/watch?v=m0V2aIQMECE
+
+Status: Ready for review
