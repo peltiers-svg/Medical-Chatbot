@@ -21,7 +21,7 @@ TRUSTED_SOURCE_DOMAINS = [
     "healthdirect.gov.au",
     "ecdc.europa.eu",
     "mayoclinic.org",
-    "cleavelandclinic.org",
+    "clevelandclinic.org",
     "hopkinsmedicine.org"
 ]
 
@@ -106,7 +106,7 @@ async def call_openrouter(prompt: str) -> str:
         "tools": [
             get_medical_data()
         ],
-        "max_tokens": 800
+        "max_completion_tokens": 1600
     }
 
     try:
